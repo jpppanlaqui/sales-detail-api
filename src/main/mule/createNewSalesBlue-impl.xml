@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+	<sub-flow name="createNewSalesBlue-sub-flow" doc:id="4cbabb8c-6ced-4442-b97e-4155a53b25b6" >
+		<logger level="INFO" doc:name="Start" doc:id="c4e7f515-d799-4836-bf26-d096baf3fceb" message='#["New Sales Blue - Start of Sub Flow"]'/>
+		<set-variable value="#[payload]" doc:name="Input Payload" doc:id="f96773c2-5088-4244-81be-7cf036c3fc94" variableName="bluePayload"/>
+		<ee:transform doc:name="Products Payload" doc:id="a13a1ce0-7039-4555-a94f-afaecec069d7">
+			<ee:message>
+			</ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="products"><![CDATA[%dw 2.0
+output application/json
+---
+vars.bluePayload.products map (item, index) -> {
+    "id": item.id,
+    "salesId": vars.bluePayload.salesId,
+    "name": item.name,
+    "price": item.price,
+    "qty": item.qty
+}]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<db:insert doc:name="Insert Customer Details" doc:id="3769eb0e-cbae-4013-8abe-9f40e29d265e" config-ref="TIDB_Connection">
+			<db:sql ><![CDATA[INSERT INTO test.sales (
+    transaction_id,
+	source,
+	customer_name,
+	delivery_address,
+	customer_contact,
+	customer_age,
+	customer_gender,
+	total_amount,
+	payment_type,
+	transaction_date
+)
+VALUES (
+    :salesId,
+	:source,
+	:fullName,
+	:deliveryLoc,
+	:contact,
+	:age,
+	:gender,
+	:amountDue,
+	:paymentType,
+	:creationDate
+)]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+    salesId: vars.bluePayload.salesId,
+	source: 'Blue App',
+	fullName: vars.bluePayload.fullName,
+	deliveryLoc: vars.bluePayload.deliveryLoc,
+	contact: vars.bluePayload.contact,
+	age: vars.bluePayload.age,
+	gender: vars.bluePayload.gender,
+	amountDue: vars.bluePayload.amountDue,
+	paymentType: vars.bluePayload.paymentType,
+	creationDate: vars.bluePayload.creationDate
+}]]]></db:input-parameters>
+		</db:insert>
+		<db:bulk-insert doc:name="Insert Products" doc:id="fa4b1e18-3d6d-4eba-a68a-12480ea43340" config-ref="TIDB_Connection">
+			<db:bulk-input-parameters ><![CDATA[#[vars.products]]]></db:bulk-input-parameters>
+			<db:sql ><![CDATA[INSERT INTO test.sales_items (
+    item_id,
+	transaction_id,
+	product_name,
+	price,
+	quantity
+)
+VALUES (
+    :id,
+	:salesId,
+	:name,
+	:price,
+	:qty
+)]]></db:sql>
+		</db:bulk-insert>
+		<ee:transform doc:name="Response Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  message: "New Sales Added From Blue App - transactionId: " ++ vars.bluePayload.salesId
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+		<logger level="INFO" doc:name="End" doc:id="02209864-96d8-4999-b688-85f9e66cf281" message='#["New Sales Blue - End of Sub Flow"]'/>
+	</sub-flow>
+</mule>

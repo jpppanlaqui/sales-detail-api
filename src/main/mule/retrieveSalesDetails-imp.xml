@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+	<sub-flow name="retrieveSalesDetails-sub-flow" doc:id="1d8413f6-faaf-4df7-a522-d11787bdab53" >
+		<logger level="INFO" doc:name="Start" doc:id="878f5f89-0d7e-4759-9a69-06f4363f3e1a" message='#["Retrieve Sales Date - Start of Sub Flow"]'/>
+		<db:select doc:name="Retrieve Sales Data" doc:id="9ccb9c1e-b913-479d-a60d-c8f14f289599" config-ref="TIDB_Connection">
+			<db:sql ><![CDATA[SELECT s.transaction_id   as transactionId
+      ,s.source           as source
+      ,s.customer_name    as customerName
+      ,s.delivery_address as deliveryAddress
+      ,s.customer_age     as customerAge
+      ,s.customer_gender  as customerGender
+      ,s.customer_contact as customerContact
+      ,s.total_amount     as totalAmount
+      ,s.payment_type     as paymentType
+      ,s.transaction_date as transactionDate
+      ,si.item_id         as itemId
+      ,si.product_name    as name 
+      ,si.price           as price
+      ,si.quantity        as quantity
+FROM test.sales s
+
+INNER JOIN test.sales_items si
+   on s.transaction_id = si.transaction_id
+   
+WHERE s.transaction_id = :transactionId
+]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+	"transactionId": attributes.queryParams.transactionId
+}]]]></db:input-parameters>
+		</db:select>
+		<ee:transform doc:name="Sales Details Response">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    "transactionId": payload[0].transactionId,
+    "source": payload[0].source,
+    "customerName": payload[0].customerName,
+    "deliveryAddress": payload[0].deliveryAddress,
+    "customerAge": payload[0].customerAge,
+    "customerGender": payload[0].customerGender,
+    "customerContact": payload[0].customerContact,
+    "items": payload map (item, index) -> {
+        "itemId": item.itemId,
+        "name": item.name,
+        "price": item.price,
+        "quantity": item.quantity
+    },
+    "totalAmount": payload[0].totalAmount,
+    "paymentType": payload[0].paymentType,
+    "transactionDate": payload[0].transactionDate
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+		<logger level="INFO" doc:name="End" doc:id="23bea636-7e5f-408d-a920-453aa0e514d3" message='#["Retrieve Sales Date - End of Sub Flow"]'/>
+	</sub-flow>
+</mule>

@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+	<sub-flow name="createNewSalesOrange-sub-flow" doc:id="a6044e78-3570-43cd-9107-36db0ad5bbec" >
+		<logger level="INFO" doc:name="Start" doc:id="8be5f2e2-cde5-4b72-b1f6-f6736790da8f" message='#["New Sales Orange - Start of Sub Flow"]'/>
+		<set-variable value="#[payload]" doc:name="Input Payload" doc:id="17cf7ffa-6298-4777-bb5b-9f1c80b94a50" variableName="orangePayload"/>
+		<ee:transform doc:name="Line Items Payload" doc:id="dcfa8fa2-bdec-4b87-87d6-3d154613acab">
+			<ee:message>
+			</ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="lineItems"><![CDATA[%dw 2.0
+output application/json
+---
+vars.orangePayload.line_items map (item, index) -> {
+    "lineId": item.lineId,
+    "transactionId": vars.orangePayload.transactionId,
+    "product": item.product,
+    "unitPrice": item.unitPrice,
+    "quantity": item.quantity
+}]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<db:insert doc:name="Insert Customer Details" doc:id="a04ad9f8-d090-406f-874a-8b923a02209c" config-ref="TIDB_Connection">
+			<db:sql ><![CDATA[INSERT INTO test.sales (
+    transaction_id,
+	source,
+	customer_name,
+	delivery_address,
+	customer_contact,
+	customer_age,
+	customer_gender,
+	total_amount,
+	payment_type,
+	transaction_date
+)
+VALUES (
+    :transactionId,
+	:source,
+	:name,
+	:address,
+	:phone,
+	:age,
+	:gender,
+	:total,
+	:mop,
+	:timestamp
+)]]></db:sql>
+			<db:input-parameters ><![CDATA[#[{
+    transactionId: vars.orangePayload.transactionId,
+	source: 'Orange App',
+	name: vars.orangePayload.customer_information.name,
+	address: vars.orangePayload.customer_information.address,
+	phone: vars.orangePayload.customer_information.phone,
+	age: vars.orangePayload.customer_information.age,
+	gender: vars.orangePayload.customer_information.gender,
+	total: vars.orangePayload.total,
+	mop: vars.orangePayload.mop,
+	timestamp: vars.orangePayload.timestamp
+}]]]></db:input-parameters>
+		</db:insert>
+		<db:bulk-insert doc:name="Insert Line Items" doc:id="735c2b7c-ff3d-45a4-b59c-ad8dab8581c8" config-ref="TIDB_Connection">
+			<db:bulk-input-parameters ><![CDATA[#[vars.lineItems]]]></db:bulk-input-parameters>
+			<db:sql ><![CDATA[INSERT INTO test.sales_items (
+    item_id,
+	transaction_id,
+	product_name,
+	price,
+	quantity
+)
+VALUES (
+    :lineId,
+	:transactionId,
+	:product,
+	:unitPrice,
+	:quantity
+)]]></db:sql>
+		</db:bulk-insert>
+		<ee:transform doc:name="Response Message">
+            <ee:message>
+                <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+  message: "New Sales Added From Orange App - transactionID: " ++ vars.orangePayload.transactionId
+}]]></ee:set-payload>
+            </ee:message>
+        </ee:transform>
+		<logger level="INFO" doc:name="End" doc:id="5e599611-835d-4d7c-9438-01c7ea9d1675" message='#["New Sales Orange - End of Sub Flow"]'/>
+	</sub-flow>
+</mule>

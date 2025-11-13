@@ -1,0 +1,42 @@
+#%RAML 1.0
+title: Sales Detail API
+
+/createNewSales/orange:
+  post:
+    body:
+      application/json:
+        type: object
+        example: !include /examples/createNewSalesOrange.json
+    responses:
+      201:
+        body:
+          application/json:
+            example:
+              message: New Sales Added
+
+/createNewSales/blue:
+  post:
+    body:
+      application/json:
+        type: object
+        example: !include /examples/createNewSalesBlue.json
+    responses:
+      201:
+        body:
+          application/json:
+            example:
+              message: New Sales Added
+
+/retrieveSalesDetails:
+  get:
+    queryParameters:
+      transactionId:
+        description: Primary key of sales transactions
+        type: string
+        required: true
+    responses:
+      200:
+        body:
+          application/json:
+            type: object
+            example: !include /examples/retrieveSalesDetails.json
